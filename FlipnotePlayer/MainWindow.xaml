@@ -147,11 +147,11 @@
 
                         <Separator Background="{StaticResource BorderBrush}" Margin="0,0,0,15" />
 
-                        <TextBlock Text="作者（現在）" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                        <TextBlock Text="作者" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
                         <TextBlock x:Name="CurrentAuthorText" Text="—" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,2" />
                         <TextBlock x:Name="CurrentAuthorIdText" Text="—" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,15" />
 
-                        <TextBlock Text="作者（原作者）" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
+                        <TextBlock Text="原作者" Foreground="{StaticResource MutedTextBrush}" FontSize="11" />
                         <TextBlock x:Name="RootAuthorText" Text="—" Margin="0,3,0,2" />
                         <TextBlock x:Name="RootAuthorIdText" Text="—" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,0,15" />
 
