@@ -79,17 +79,24 @@ public static class VideoExporter
         string audioPath, string outputPath)
     {
         string inputPattern = Path.Combine(temporaryDirectory, "frame%04d.png");
+        string thumbnailPath = Path.Combine(temporaryDirectory, "frame0000.png");
         string frameRate = note.FrameRate.ToString("0.###", CultureInfo.InvariantCulture);
         string[] arguments =
         {
             "-hide_banner", "-loglevel", "error", "-y",
             "-framerate", frameRate, "-i", inputPattern,
             "-i", audioPath,
-            "-vf", "scale=768:576:flags=neighbor",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "128k",
-            "-shortest", "-movflags", "+faststart",
+            "-i", thumbnailPath,
+            "-map", "0:v:0", "-map", "1:a:0", "-map", "2:v:0",
+            "-filter:v:0", "scale=768:576:flags=neighbor",
+            "-c:v:0", "libx264", "-preset:v:0", "medium", "-crf:v:0", "18",
+            "-pix_fmt:v:0", "yuv420p",
+            "-c:a:0", "aac", "-b:a:0", "128k",
+            "-c:v:1", "png",
+            "-disposition:v:1", "attached_pic",
+            "-metadata:s:v:1", "title=PPM first frame",
+            "-metadata:s:v:1", "comment=Cover (front)",
+            "-movflags", "+faststart",
             outputPath
         };
         foreach (string argument in arguments)
