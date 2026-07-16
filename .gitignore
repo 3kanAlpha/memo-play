@@ -1,2 +1,9 @@
 # Sample files
 sample/
+
+# Build outputs
+bin/
+obj/
+artifacts/
+.vs/
+*.user

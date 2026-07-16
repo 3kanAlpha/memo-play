@@ -1,14 +1,70 @@
-# flipnote-player
+# Flipnote Player
 
-DSiソフト「うごくメモ帳」のppmファイルを再生するデスクトップアプリ
+Nintendo DSiソフト「うごくメモ帳」で作成した`.ppm`ファイルを再生するWindowsデスクトップアプリです。
 
-## 実装する機能
+PPMの画像と音声をアプリ内でデコードするため、再生時に外部ライブラリやネットワーク接続は必要ありません。
 
-- `.ppm`ファイルの再生（画像、音声）
-  - アプリのウィンドウにppmファイルをドラッグアンドドロップするか、ファイルを選択
-- ヘッダー部に含まれるメタデータの表示
-- ppmファイルをmp4動画として保存
+## 機能
 
-### 実装しなくてもよい機能
+- PPMの画像と音声の同期再生
+- ファイル選択とウィンドウへのドラッグ＆ドロップ
+- 再生、一時停止、シーク、コマ送り
+- PPMに記録されたループ設定の反映
+- 作者名、作者ID、作品ID、更新日時、フレーム数などの表示
+- 音声付きMP4動画への書き出し
 
-- ppmファイルのコンテンツの編集
+PPMの編集機能は実装していません。
+
+## 動作環境
+
+- Windows 10またはWindows 11
+- [.NET 7 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/7.0)
+- MP4を書き出す場合は[ffmpeg](https://ffmpeg.org/download.html)
+
+`ffmpeg.exe`は、Flipnote Playerの実行ファイルと同じフォルダーに置くか、環境変数`PATH`から実行できるようにしてください。
+PPMの再生だけであればffmpegは不要です。
+
+## ビルドと起動
+
+.NET 7 SDKをインストールし、リポジトリのルートで次のコマンドを実行します。
+
+```powershell
+dotnet build FlipnotePlayer.sln -c Release
+dotnet run --project FlipnotePlayer -c Release
+```
+
+自己完結型のWindows x64アプリを発行する場合は、次のコマンドを実行します。
+
+```powershell
+dotnet publish FlipnotePlayer/FlipnotePlayer.csproj -c Release -r win-x64 --self-contained true
+```
+
+発行物は`FlipnotePlayer/bin/Release/net7.0-windows/win-x64/publish/`に生成されます。
+
+## 使い方
+
+1. 「PPMを開く」を押して`.ppm`ファイルを選択するか、ファイルをウィンドウへドロップします。
+2. 画面下部のボタンまたはシークバーで再生を操作します。
+3. 動画へ変換する場合は「MP4に保存」を押して保存先を選択します。
+
+キーボードではSpaceで再生と一時停止、左右キーでコマ送り、Ctrl+Oでファイル選択を操作できます。
+
+MP4はH.264とAACを使用し、元の256×192ピクセルを768×576ピクセルへ整数倍で拡大して保存します。
+
+## テスト
+
+`sample/`にPPMファイルがある状態で、次のコマンドを実行します。
+
+```powershell
+dotnet run --project FlipnotePlayer.SmokeTests -c Release
+```
+
+MP4の生成まで検証する場合は`--export`を付けます。
+
+```powershell
+dotnet run --project FlipnotePlayer.SmokeTests -c Release -- --export
+```
+
+## 参考リンク
+
+- [PPM format](https://github.com/Flipnote-Collective/flipnote-studio-docs/wiki/PPM-format)
