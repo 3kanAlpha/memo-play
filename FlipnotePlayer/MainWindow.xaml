@@ -2,6 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Flipnote Player" Width="1180" Height="780" MinWidth="900" MinHeight="620"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI, Yu Gothic UI"
         WindowStartupLocation="CenterScreen" AllowDrop="True"
         Drop="Window_Drop" DragEnter="Window_DragEnter" DragLeave="Window_DragLeave"
         KeyDown="Window_KeyDown" Closing="Window_Closing">
@@ -95,14 +97,30 @@
                                     Margin="12,0" VerticalAlignment="Center" ValueChanged="PositionSlider_ValueChanged" />
                             <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00.0" Foreground="{StaticResource MutedTextBrush}" FontSize="12" VerticalAlignment="Center" />
                         </Grid>
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button x:Name="PreviousButton" Content="⏮" IsEnabled="False" Click="PreviousButton_Click" Padding="13,8" ToolTip="前のフレーム" />
-                            <Button x:Name="PlayButton" Content="▶" IsEnabled="False" Click="PlayButton_Click"
-                                    Style="{StaticResource AccentButton}" Padding="20,8" Margin="10,0" ToolTip="再生 / 一時停止（Space）" />
-                            <Button x:Name="NextButton" Content="⏭" IsEnabled="False" Click="NextButton_Click" Padding="13,8" ToolTip="次のフレーム" />
-                            <TextBlock x:Name="FrameCounterText" Text="— / —" Margin="18,0,0,0" VerticalAlignment="Center"
-                                       Foreground="{StaticResource MutedTextBrush}" FontSize="12" MinWidth="72" />
-                        </StackPanel>
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="FrameCounterText" Text="— / —" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedTextBrush}" FontSize="12" MinWidth="76" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button x:Name="PreviousButton" Content="⏮" IsEnabled="False" Click="PreviousButton_Click" Padding="13,8" ToolTip="前のフレーム" />
+                                <Button x:Name="PlayButton" Content="▶" IsEnabled="False" Click="PlayButton_Click"
+                                        Style="{StaticResource AccentButton}" Padding="20,8" Margin="10,0" ToolTip="再生 / 一時停止（Space）" />
+                                <Button x:Name="NextButton" Content="⏭" IsEnabled="False" Click="NextButton_Click" Padding="13,8" ToolTip="次のフレーム" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <TextBlock Text="音量" Foreground="{StaticResource MutedTextBrush}" FontSize="12"
+                                           VerticalAlignment="Center" Margin="0,0,7,0" />
+                                <Slider x:Name="VolumeSlider" Width="82" Minimum="0" Maximum="1" Value="1"
+                                        SmallChange="0.05" LargeChange="0.1" IsMoveToPointEnabled="True"
+                                        AutomationProperties.Name="音量" ToolTip="再生音量" />
+                                <TextBlock x:Name="VolumePercentText" Text="100%" Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="11" Width="34" TextAlignment="Right" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Border>

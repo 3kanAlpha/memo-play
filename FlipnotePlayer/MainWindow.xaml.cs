@@ -28,8 +28,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowTheme.UseDarkTitleBar(this);
 
         _mediaPlayer.ScrubbingEnabled = true;
+        _mediaPlayer.Volume = VolumeSlider.Value;
+        VolumeSlider.ValueChanged += VolumeSlider_ValueChanged;
         _mediaPlayer.MediaOpened += MediaPlayer_MediaOpened;
         _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
         _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
@@ -355,6 +358,13 @@ public partial class MainWindow : Window
         if (_suppressPositionChange || _note is null)
             return;
         SetPosition(e.NewValue, updateMedia: true);
+    }
+
+    private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        double volume = Math.Clamp(e.NewValue, 0, 1);
+        _mediaPlayer.Volume = volume;
+        VolumePercentText.Text = $"{volume:P0}";
     }
 
     private async void Window_Drop(object sender, DragEventArgs e)
