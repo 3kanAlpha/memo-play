@@ -188,7 +188,7 @@ public partial class MainWindow : Window
         if (PositionSlider.Value >= _note.Duration.TotalSeconds - 0.001)
             SetPosition(0, updateMedia: true);
         _isPlaying = true;
-        PlayButton.Content = "⏸";
+        SetPlaybackIcon(isPlaying: true);
         if (_mediaReady)
             _mediaPlayer.Play();
         StatusText.Text = "再生中";
@@ -200,7 +200,7 @@ public partial class MainWindow : Window
             return;
         _isPlaying = false;
         _mediaPlayer.Pause();
-        PlayButton.Content = "▶";
+        SetPlaybackIcon(isPlaying: false);
         StatusText.Text = "一時停止";
     }
 
@@ -208,7 +208,13 @@ public partial class MainWindow : Window
     {
         _isPlaying = false;
         _mediaPlayer.Stop();
-        PlayButton.Content = "▶";
+        SetPlaybackIcon(isPlaying: false);
+    }
+
+    private void SetPlaybackIcon(bool isPlaying)
+    {
+        PlayIcon.Visibility = isPlaying ? Visibility.Collapsed : Visibility.Visible;
+        PauseIcon.Visibility = isPlaying ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void PlaybackTimer_Tick(object? sender, EventArgs e)
@@ -283,7 +289,7 @@ public partial class MainWindow : Window
         else
         {
             _isPlaying = false;
-            PlayButton.Content = "▶";
+            SetPlaybackIcon(isPlaying: false);
             UpdatePositionUi(_note.Duration.TotalSeconds);
             StatusText.Text = "再生終了";
         }

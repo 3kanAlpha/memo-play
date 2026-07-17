@@ -8,6 +8,20 @@
         WindowStartupLocation="CenterScreen" AllowDrop="True"
         Drop="Window_Drop" DragEnter="Window_DragEnter" DragLeave="Window_DragLeave"
         KeyDown="Window_KeyDown" Closing="Window_Closing">
+    <Window.Resources>
+        <!-- Lucide icons use a 24x24 view box with a 2px rounded stroke. -->
+        <Style x:Key="LucideIconPath" TargetType="Path">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+        </Style>
+        <Style x:Key="LucideIconRectangle" TargetType="Rectangle">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+            <Setter Property="StrokeThickness" Value="2" />
+        </Style>
+    </Window.Resources>
     <Grid Margin="28,22,28,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -110,10 +124,44 @@
                             <TextBlock x:Name="FrameCounterText" Text="— / —" VerticalAlignment="Center"
                                        Foreground="{StaticResource MutedTextBrush}" FontSize="12" MinWidth="76" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
-                                <Button x:Name="PreviousButton" Content="⏮" IsEnabled="False" Click="PreviousButton_Click" Padding="13,8" ToolTip="前のフレーム" />
-                                <Button x:Name="PlayButton" Content="▶" IsEnabled="False" Click="PlayButton_Click"
-                                        Style="{StaticResource AccentButton}" Padding="20,8" Margin="10,0" ToolTip="再生 / 一時停止（Space）" />
-                                <Button x:Name="NextButton" Content="⏭" IsEnabled="False" Click="NextButton_Click" Padding="13,8" ToolTip="次のフレーム" />
+                                <Button x:Name="PreviousButton" IsEnabled="False" Click="PreviousButton_Click"
+                                        Padding="13,8" ToolTip="前のフレーム" AutomationProperties.Name="前のフレーム">
+                                    <Viewbox Width="18" Height="18" Stretch="Uniform">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M18,20 L18,4" Style="{StaticResource LucideIconPath}" />
+                                            <Path Data="M14,20 L4,12 L14,4 Z" Style="{StaticResource LucideIconPath}" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
+                                <Button x:Name="PlayButton" IsEnabled="False" Click="PlayButton_Click"
+                                        Style="{StaticResource AccentButton}" Padding="20,8" Margin="10,0"
+                                        Foreground="White"
+                                        ToolTip="再生 / 一時停止（Space）" AutomationProperties.Name="再生 / 一時停止">
+                                    <Grid Width="18" Height="18">
+                                        <Viewbox x:Name="PlayIcon" Stretch="Uniform">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Data="M6,3 L20,12 L6,21 Z" Style="{StaticResource LucideIconPath}" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Viewbox x:Name="PauseIcon" Stretch="Uniform" Visibility="Collapsed">
+                                            <Canvas Width="24" Height="24">
+                                                <Rectangle Canvas.Left="6" Canvas.Top="4" Width="4" Height="16"
+                                                           RadiusX="1" RadiusY="1" Style="{StaticResource LucideIconRectangle}" />
+                                                <Rectangle Canvas.Left="14" Canvas.Top="4" Width="4" Height="16"
+                                                           RadiusX="1" RadiusY="1" Style="{StaticResource LucideIconRectangle}" />
+                                            </Canvas>
+                                        </Viewbox>
+                                    </Grid>
+                                </Button>
+                                <Button x:Name="NextButton" IsEnabled="False" Click="NextButton_Click"
+                                        Padding="13,8" ToolTip="次のフレーム" AutomationProperties.Name="次のフレーム">
+                                    <Viewbox Width="18" Height="18" Stretch="Uniform">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M6,4 L6,20" Style="{StaticResource LucideIconPath}" />
+                                            <Path Data="M10,4 L20,12 L10,20 Z" Style="{StaticResource LucideIconPath}" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <TextBlock Text="音量" Foreground="{StaticResource MutedTextBrush}" FontSize="12"
