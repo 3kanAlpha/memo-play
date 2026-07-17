@@ -7,3 +7,6 @@ obj/
 artifacts/
 .vs/
 *.user
+
+# local docs
+docs/

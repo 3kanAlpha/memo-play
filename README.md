@@ -4,6 +4,8 @@ Nintendo DSiソフト「うごくメモ帳」で作成した`.ppm`ファイル�
 
 PPMの画像と音声をアプリ内でデコードするため、再生時に外部ライブラリやネットワーク接続は必要ありません。
 
+ビルド済みの実行ファイルを[Releases](https://github.com/3kanAlpha/memo-play/releases)で配布しています。
+
 ## 機能
 
 - PPMの画像と音声の同期再生
@@ -34,13 +36,13 @@ dotnet build FlipnotePlayer.sln -c Release
 dotnet run --project FlipnotePlayer -c Release
 ```
 
-自己完結型のWindows x64アプリを発行する場合は、次のコマンドを実行します。
+単一のexeファイルを生成したい場合は、以下のコマンドを実行します。
 
 ```powershell
-dotnet publish FlipnotePlayer/FlipnotePlayer.csproj -c Release -r win-x64 --self-contained true
+dotnet publish FlipnotePlayer/FlipnotePlayer.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o artifacts
 ```
 
-発行物は`FlipnotePlayer/bin/Release/net7.0-windows/win-x64/publish/`に生成されます。
+`artifacts/`に実行ファイルがビルドされます。
 
 ## 使い方
 
