@@ -5,7 +5,9 @@
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>FlipnotePlayer</AssemblyName>
+    <AssemblyName>MemoPlay</AssemblyName>
+    <Title>MemoPlay</Title>
+    <Product>MemoPlay</Product>
     <RootNamespace>FlipnotePlayer</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\FlipnotePlayer.ico</ApplicationIcon>

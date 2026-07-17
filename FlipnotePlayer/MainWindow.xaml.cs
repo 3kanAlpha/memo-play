@@ -94,7 +94,7 @@ public partial class MainWindow : Window
             EmptyHint.Visibility = Visibility.Collapsed;
 
             _mediaPlayer.Open(new Uri(audioPath, UriKind.Absolute));
-            Title = $"{Path.GetFileName(path)} — Flipnote Player";
+            Title = $"{Path.GetFileName(path)} — MemoPlay";
             SetControlsEnabled(true);
             StatusText.Text = $"読み込み完了 — {note.FrameCount}フレーム / {note.FrameRate:0.##} fps";
         }
@@ -172,7 +172,7 @@ public partial class MainWindow : Window
         FrameCountText.Text = "—";
         LengthText.Text = "—";
         StatusText.Text = "PPMファイルを開いてください";
-        Title = "Flipnote Player";
+        Title = "MemoPlay";
     }
 
     private void TogglePlayback()
@@ -456,7 +456,7 @@ public partial class MainWindow : Window
     }
 
     private void ShowError(string message) =>
-        MessageBox.Show(this, message, "Flipnote Player", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(this, message, "MemoPlay", MessageBoxButton.OK, MessageBoxImage.Error);
 
     private static string EmptyFallback(string value) => string.IsNullOrWhiteSpace(value) ? "（名前なし）" : value;
 

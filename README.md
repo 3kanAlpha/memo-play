@@ -1,4 +1,4 @@
-# Flipnote Player
+# MemoPlay
 
 Nintendo DSiソフト「うごくメモ帳」で作成した`.ppm`ファイルを再生するWindowsデスクトップアプリです。
 
@@ -22,7 +22,7 @@ PPMの編集機能は実装していません。
 - [.NET 7 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/7.0)
 - MP4を書き出す場合は[ffmpeg](https://ffmpeg.org/download.html)
 
-`ffmpeg.exe`は、Flipnote Playerの実行ファイルと同じフォルダーに置くか、環境変数`PATH`から実行できるようにしてください。
+`ffmpeg.exe`は、MemoPlayの実行ファイルと同じフォルダーに置くか、環境変数`PATH`から実行できるようにしてください。
 PPMの再生だけであればffmpegは不要です。
 
 ## ビルドと起動

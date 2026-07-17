@@ -1,7 +1,7 @@
 <Window x:Class="FlipnotePlayer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Flipnote Player" Width="1180" Height="780" MinWidth="900" MinHeight="620"
+        Title="MemoPlay" Width="1180" Height="780" MinWidth="900" MinHeight="620"
         Icon="Assets/FlipnotePlayer.ico"
         Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
         FontFamily="Segoe UI, Yu Gothic UI"
@@ -44,8 +44,8 @@
                            SnapsToDevicePixels="True" />
                 </Border>
                 <StackPanel>
-                    <TextBlock Text="Flipnote Player" FontSize="22" FontWeight="SemiBold" />
-                    <TextBlock Text="うごくメモ帳 PPM プレーヤー" Foreground="{StaticResource MutedTextBrush}" FontSize="12" />
+                    <TextBlock Text="MemoPlay" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="「うごくメモ帳」の作品を再生" Foreground="{StaticResource MutedTextBrush}" FontSize="12" />
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
