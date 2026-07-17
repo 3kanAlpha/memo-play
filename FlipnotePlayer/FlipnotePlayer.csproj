@@ -8,5 +8,10 @@
     <AssemblyName>FlipnotePlayer</AssemblyName>
     <RootNamespace>FlipnotePlayer</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\FlipnotePlayer.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\FlipnotePlayer.ico" />
+    <Resource Include="Assets\frog-logo.png" />
+  </ItemGroup>
 </Project>

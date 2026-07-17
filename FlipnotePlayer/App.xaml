@@ -11,7 +11,8 @@
         <Color x:Key="TrackColor">#414754</Color>
         <Color x:Key="TextColor">#F3F4F7</Color>
         <Color x:Key="MutedTextColor">#AAB0BC</Color>
-        <Color x:Key="AccentColor">#FF5068</Color>
+        <Color x:Key="AccentColor">#FF7200</Color>
+        <Color x:Key="AccentTextColor">#211508</Color>
 
         <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
         <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
@@ -21,6 +22,7 @@
         <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
         <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
         <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+        <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
 
         <Style TargetType="Window">
             <Setter Property="Background" Value="{StaticResource WindowBrush}" />
@@ -74,6 +76,7 @@
         <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{StaticResource AccentBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AccentTextBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style TargetType="Slider">
