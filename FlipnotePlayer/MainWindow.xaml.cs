@@ -446,12 +446,16 @@ public partial class MainWindow : Window
         var file = new FileInfo(path);
         try
         {
-            BitmapSource thumbnail = CreateFrameBitmap(PpmFile.LoadFirstFrameBgra(path));
+            PpmPreview preview = PpmFile.LoadPreview(path);
+            BitmapSource thumbnail = CreateFrameBitmap(preview.FirstFrameBgra);
+            string authorName = EmptyFallback(preview.AuthorName);
+            string modified = preview.LastModified.ToLocalTime()
+                .ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.CurrentCulture);
             return new PpmBrowserItem(
                 file.Name,
                 file.FullName,
                 thumbnail,
-                $"{FormatFileSize(file.Length)}",
+                $"作者：{authorName}\n更新日時：{modified}",
                 $"{file.FullName}\n\nダブルクリックして再生",
                 true);
         }

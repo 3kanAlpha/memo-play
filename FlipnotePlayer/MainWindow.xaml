@@ -357,7 +357,8 @@
                                             <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource MutedTextBrush}"
-                                                       FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                                       FontSize="11" TextTrimming="CharacterEllipsis"
+                                                       LineHeight="17" Margin="0,4,0,0" />
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>

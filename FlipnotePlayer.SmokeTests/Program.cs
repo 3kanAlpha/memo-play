@@ -25,8 +25,10 @@ foreach (string file in files.Order())
     Assert(note.Metadata.CurrentAuthor.Id.Length == 16, "作者IDが不正です。");
 
     byte[] firstFrame = note.GetFrameBgra(0);
-    byte[] thumbnailFrame = PpmFile.LoadFirstFrameBgra(file);
-    Assert(thumbnailFrame.SequenceEqual(firstFrame), "サムネイルと先頭フレームが一致しません。");
+    PpmPreview preview = PpmFile.LoadPreview(file);
+    Assert(preview.FirstFrameBgra.SequenceEqual(firstFrame), "サムネイルと先頭フレームが一致しません。");
+    Assert(preview.AuthorName == note.Metadata.CurrentAuthor.Name, "プレビューの作者名が一致しません。");
+    Assert(preview.LastModified == note.Metadata.LastModified, "プレビューの更新日時が一致しません。");
     byte[] lastFrame = note.GetFrameBgra(note.FrameCount - 1);
     string firstHash = Convert.ToHexString(SHA256.HashData(firstFrame))[..12];
     string lastHash = Convert.ToHexString(SHA256.HashData(lastFrame))[..12];

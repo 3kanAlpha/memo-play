@@ -133,6 +133,18 @@ public sealed class PpmFile
         return new FirstFrameDecoder(File.ReadAllBytes(path)).Decode();
     }
 
+    /// <summary>
+    /// Decodes the first frame and reads the metadata used by file-browser cards.
+    /// Audio and the remaining animation frames are not decoded.
+    /// </summary>
+    public static PpmPreview LoadPreview(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("ファイルのパスが指定されていません。", nameof(path));
+        var decoder = new FirstFrameDecoder(File.ReadAllBytes(path));
+        return new PpmPreview(decoder.Decode(), decoder.AuthorName, decoder.LastModified);
+    }
+
     /// <summary>Expands a palette-indexed frame to WPF-compatible BGRA32 pixels.</summary>
     public byte[] GetFrameBgra(int frameIndex)
     {
@@ -477,6 +489,9 @@ public sealed class PpmFile
         private readonly bool _layer2Visible;
         private int _cursor;
 
+        public string AuthorName { get; }
+        public DateTimeOffset LastModified { get; }
+
         public FirstFrameDecoder(byte[] data)
         {
             _data = data;
@@ -491,6 +506,9 @@ public sealed class PpmFile
             ushort animationFlags = ReadUInt16(0x06A6);
             _layer1Visible = (animationFlags & 0x10) == 0;
             _layer2Visible = (animationFlags & 0x20) == 0;
+            AuthorName = ReadWideString(0x40, 11);
+            uint timestamp = ReadUInt32(0x9A);
+            LastModified = DateTimeOffset.FromUnixTimeSeconds(946684800L + timestamp);
 
             ushort offsetTableSize = ReadUInt16(0x06A0);
             if (offsetTableSize % 4 != 0 || offsetTableSize / 4 != frameCount)
@@ -614,6 +632,12 @@ public sealed class PpmFile
         {
             EnsureRange(offset, 4, "32ビット値がファイル範囲外です。");
             return BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset, 4));
+        }
+
+        private string ReadWideString(int offset, int characters)
+        {
+            EnsureRange(offset, characters * 2, "作者名がファイル範囲外です。");
+            return Encoding.Unicode.GetString(_data, offset, characters * 2).TrimEnd('\0');
         }
 
         private void EnsureRange(int offset, int length, string message)
