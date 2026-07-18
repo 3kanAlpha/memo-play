@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -10,6 +11,14 @@ using System.Windows.Threading;
 using FlipnotePlayer.Core;
 using FlipnotePlayer.Services;
 using Microsoft.Win32;
+using Button = System.Windows.Controls.Button;
+using DataFormats = System.Windows.DataFormats;
+using DragEventArgs = System.Windows.DragEventArgs;
+using DragDropEffects = System.Windows.DragDropEffects;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MessageBox = System.Windows.MessageBox;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 
 namespace FlipnotePlayer;
 
@@ -17,8 +26,11 @@ public partial class MainWindow : Window
 {
     private readonly MediaPlayer _mediaPlayer = new();
     private readonly DispatcherTimer _playbackTimer;
+    private readonly ObservableCollection<PpmBrowserItem> _browserItems = new();
+    private CancellationTokenSource? _browserLoadCancellation;
     private PpmFile? _note;
     private string? _audioTemporaryPath;
+    private string? _browserFolderPath;
     private bool _isPlaying;
     private bool _mediaReady;
     private bool _suppressPositionChange;
@@ -29,6 +41,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         WindowTheme.UseDarkTitleBar(this);
+        BrowserList.ItemsSource = _browserItems;
 
         _mediaPlayer.ScrubbingEnabled = true;
         _mediaPlayer.Volume = VolumeSlider.Value;
@@ -148,6 +161,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy, string? status = null, bool indeterminate = false)
     {
         _isBusy = busy;
+        FolderButton.IsEnabled = !busy;
         OpenButton.IsEnabled = !busy;
         ExportButton.IsEnabled = !busy && _note is not null;
         OperationProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -251,13 +265,17 @@ public partial class MainWindow : Window
     {
         if (_note is null || frameIndex == _currentFrame)
             return;
-        byte[] pixels = _note.GetFrameBgra(frameIndex);
+        FrameImage.Source = CreateFrameBitmap(_note.GetFrameBgra(frameIndex));
+        _currentFrame = frameIndex;
+        FrameCounterText.Text = $"{frameIndex + 1:N0} / {_note.FrameCount:N0}";
+    }
+
+    private static BitmapSource CreateFrameBitmap(byte[] pixels)
+    {
         var bitmap = BitmapSource.Create(PpmFile.Width, PpmFile.Height, 96, 96,
             PixelFormats.Bgra32, null, pixels, PpmFile.Width * 4);
         bitmap.Freeze();
-        FrameImage.Source = bitmap;
-        _currentFrame = frameIndex;
-        FrameCounterText.Text = $"{frameIndex + 1:N0} / {_note.FrameCount:N0}";
+        return bitmap;
     }
 
     private void StepFrame(int direction)
@@ -301,6 +319,197 @@ public partial class MainWindow : Window
         StopPlayback();
         StatusText.Text = "音声再生を開始できませんでした";
         ShowError($"音声を再生できませんでした。\n\n{e.ErrorException.Message}");
+    }
+
+    private async Task ChooseAndBrowseFolderAsync()
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "PPMファイルが入っているフォルダーを選択",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false,
+            AutoUpgradeEnabled = true
+        };
+        if (_browserFolderPath is not null && Directory.Exists(_browserFolderPath))
+            dialog.SelectedPath = _browserFolderPath;
+
+        var owner = new WindowsFormsWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK)
+            await BrowseFolderAsync(dialog.SelectedPath);
+    }
+
+    private async Task BrowseFolderAsync(string folderPath)
+    {
+        _browserLoadCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _browserLoadCancellation = cancellation;
+        CancellationToken cancellationToken = cancellation.Token;
+
+        string fullPath = Path.GetFullPath(folderPath);
+        PausePlayback();
+        _browserFolderPath = fullPath;
+        BrowserOverlay.Visibility = Visibility.Visible;
+        BrowserFolderText.Text = fullPath;
+        BrowserEmptyHint.Visibility = Visibility.Collapsed;
+        BrowserRefreshButton.IsEnabled = false;
+        BrowserProgress.Visibility = Visibility.Visible;
+        BrowserProgress.IsIndeterminate = true;
+        BrowserSummaryText.Text = "PPMファイルを探しています…";
+        _browserItems.Clear();
+
+        try
+        {
+            string[] files = await Task.Run(() =>
+                Directory.EnumerateFiles(fullPath, "*", SearchOption.TopDirectoryOnly)
+                    .Where(path => string.Equals(Path.GetExtension(path), ".ppm", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(path => Path.GetFileName(path), StringComparer.CurrentCultureIgnoreCase)
+                    .ToArray(), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (files.Length == 0)
+            {
+                BrowserProgress.Visibility = Visibility.Collapsed;
+                BrowserEmptyTitle.Text = "PPMファイルがありません";
+                BrowserEmptyDescription.Text = "選択したフォルダー直下に .ppm ファイルが見つかりませんでした";
+                BrowserEmptyHint.Visibility = Visibility.Visible;
+                BrowserSummaryText.Text = "0 件";
+                return;
+            }
+
+            foreach (string path in files)
+                _browserItems.Add(PpmBrowserItem.Loading(path));
+
+            BrowserProgress.IsIndeterminate = false;
+            BrowserProgress.Minimum = 0;
+            BrowserProgress.Maximum = files.Length;
+            BrowserProgress.Value = 0;
+
+            int availableCount = 0;
+            int failedCount = 0;
+            for (int index = 0; index < files.Length; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                PpmBrowserItem item = await Task.Run(() => CreateBrowserItem(files[index]), cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                _browserItems[index] = item;
+                if (item.IsAvailable)
+                    availableCount++;
+                else
+                    failedCount++;
+                BrowserProgress.Value = index + 1;
+                BrowserSummaryText.Text = $"{index + 1:N0} / {files.Length:N0} 件のサムネイルを読み込み中…";
+            }
+
+            BrowserProgress.Visibility = Visibility.Collapsed;
+            BrowserSummaryText.Text = failedCount == 0
+                ? $"{availableCount:N0} 件 — サムネイルをダブルクリックすると再生します"
+                : $"{availableCount:N0} 件を表示（読み込み失敗 {failedCount:N0} 件）";
+
+            PpmBrowserItem? currentItem = _note is null
+                ? null
+                : _browserItems.FirstOrDefault(item =>
+                    string.Equals(item.FullPath, _note.SourcePath, StringComparison.OrdinalIgnoreCase));
+            if (currentItem is not null)
+            {
+                BrowserList.SelectedItem = currentItem;
+                BrowserList.ScrollIntoView(currentItem);
+            }
+            BrowserList.Focus();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                          or ArgumentException or NotSupportedException)
+        {
+            if (!ReferenceEquals(_browserLoadCancellation, cancellation))
+                return;
+            BrowserProgress.Visibility = Visibility.Collapsed;
+            BrowserEmptyTitle.Text = "フォルダーを読み込めません";
+            BrowserEmptyDescription.Text = exception.Message;
+            BrowserEmptyHint.Visibility = Visibility.Visible;
+            BrowserSummaryText.Text = "読み込みに失敗しました";
+        }
+        finally
+        {
+            cancellation.Dispose();
+            if (ReferenceEquals(_browserLoadCancellation, cancellation))
+            {
+                _browserLoadCancellation = null;
+                BrowserRefreshButton.IsEnabled = Directory.Exists(_browserFolderPath);
+            }
+        }
+    }
+
+    private static PpmBrowserItem CreateBrowserItem(string path)
+    {
+        var file = new FileInfo(path);
+        try
+        {
+            BitmapSource thumbnail = CreateFrameBitmap(PpmFile.LoadFirstFrameBgra(path));
+            return new PpmBrowserItem(
+                file.Name,
+                file.FullName,
+                thumbnail,
+                $"{FormatFileSize(file.Length)}",
+                $"{file.FullName}\n\nダブルクリックして再生",
+                true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
+                                          or OverflowException or ArgumentException)
+        {
+            return new PpmBrowserItem(
+                file.Name,
+                file.FullName,
+                null,
+                "サムネイルを読み込めません",
+                $"{file.FullName}\n\n{exception.Message}",
+                false);
+        }
+    }
+
+    private async Task OpenBrowserItemAsync(PpmBrowserItem? item)
+    {
+        if (item is null || !item.IsAvailable)
+            return;
+        CloseBrowser();
+        await LoadPpmAsync(item.FullPath);
+    }
+
+    private void CloseBrowser()
+    {
+        _browserLoadCancellation?.Cancel();
+        BrowserOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async void FolderButton_Click(object sender, RoutedEventArgs e) =>
+        await ChooseAndBrowseFolderAsync();
+
+    private async void BrowserChooseFolderButton_Click(object sender, RoutedEventArgs e) =>
+        await ChooseAndBrowseFolderAsync();
+
+    private async void BrowserRefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_browserFolderPath is not null)
+            await BrowseFolderAsync(_browserFolderPath);
+    }
+
+    private void BrowserCloseButton_Click(object sender, RoutedEventArgs e) => CloseBrowser();
+
+    private async void BrowserList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        var listItem = System.Windows.Controls.ItemsControl.ContainerFromElement(
+            BrowserList, e.OriginalSource as DependencyObject) as System.Windows.Controls.ListBoxItem;
+        if (listItem is not null)
+            await OpenBrowserItemAsync(listItem.DataContext as PpmBrowserItem);
+    }
+
+    private async void BrowserList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+        e.Handled = true;
+        await OpenBrowserItemAsync(BrowserList.SelectedItem as PpmBrowserItem);
     }
 
     private async void OpenButton_Click(object sender, RoutedEventArgs e)
@@ -379,11 +588,17 @@ public partial class MainWindow : Window
         if (!e.Data.GetDataPresent(DataFormats.FileDrop))
             return;
         string[]? paths = e.Data.GetData(DataFormats.FileDrop) as string[];
+        string? folderPath = paths?.FirstOrDefault(Directory.Exists);
+        if (folderPath is not null)
+        {
+            await BrowseFolderAsync(folderPath);
+            return;
+        }
         string? ppmPath = paths?.FirstOrDefault(path =>
             string.Equals(Path.GetExtension(path), ".ppm", StringComparison.OrdinalIgnoreCase));
         if (ppmPath is null)
         {
-            ShowError(".ppm ファイルをドロップしてください。");
+            ShowError(".ppm ファイルまたはPPMが入ったフォルダーをドロップしてください。");
             return;
         }
         await LoadPpmAsync(ppmPath);
@@ -391,11 +606,15 @@ public partial class MainWindow : Window
 
     private void Window_DragEnter(object sender, DragEventArgs e)
     {
-        bool hasPpm = e.Data.GetDataPresent(DataFormats.FileDrop)
-                      && e.Data.GetData(DataFormats.FileDrop) is string[] paths
-                      && paths.Any(path => string.Equals(Path.GetExtension(path), ".ppm", StringComparison.OrdinalIgnoreCase));
-        e.Effects = hasPpm && !_isBusy ? DragDropEffects.Copy : DragDropEffects.None;
-        DropHint.Visibility = hasPpm && !_isBusy ? Visibility.Visible : Visibility.Collapsed;
+        bool hasSupportedPath = e.Data.GetDataPresent(DataFormats.FileDrop)
+                                && e.Data.GetData(DataFormats.FileDrop) is string[] paths
+                                && paths.Any(path => Directory.Exists(path)
+                                                     || string.Equals(Path.GetExtension(path), ".ppm",
+                                                         StringComparison.OrdinalIgnoreCase));
+        e.Effects = hasSupportedPath && !_isBusy ? DragDropEffects.Copy : DragDropEffects.None;
+        DropHint.Visibility = hasSupportedPath && !_isBusy && BrowserOverlay.Visibility != Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         e.Handled = true;
     }
 
@@ -403,6 +622,21 @@ public partial class MainWindow : Window
 
     private async void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (BrowserOverlay.Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseBrowser();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.O && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                await ChooseAndBrowseFolderAsync();
+                e.Handled = true;
+            }
+            return;
+        }
+
         if (e.Key == Key.Space && e.OriginalSource is not Button)
         {
             TogglePlayback();
@@ -423,6 +657,11 @@ public partial class MainWindow : Window
             OpenButton_Click(OpenButton, new RoutedEventArgs());
             e.Handled = true;
         }
+        else if (e.Key == Key.O && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            await ChooseAndBrowseFolderAsync();
+            e.Handled = true;
+        }
         else if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             ExportButton_Click(ExportButton, new RoutedEventArgs());
@@ -433,6 +672,7 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        _browserLoadCancellation?.Cancel();
         _playbackTimer.Stop();
         _mediaPlayer.Close();
         DeleteTemporaryAudio();
@@ -474,4 +714,32 @@ public partial class MainWindow : Window
         >= 1024 => $"{bytes / 1024d:0.0} KB",
         _ => $"{bytes} bytes"
     };
+
+    private sealed record PpmBrowserItem(
+        string FileName,
+        string FullPath,
+        BitmapSource? Thumbnail,
+        string Subtitle,
+        string ToolTip,
+        bool IsAvailable)
+    {
+        public static PpmBrowserItem Loading(string path)
+        {
+            var file = new FileInfo(path);
+            return new PpmBrowserItem(
+                file.Name,
+                file.FullName,
+                null,
+                "サムネイルを読み込み中…",
+                file.FullName,
+                false);
+        }
+    }
+
+    private sealed class WindowsFormsWindow : System.Windows.Forms.IWin32Window
+    {
+        public WindowsFormsWindow(IntPtr handle) => Handle = handle;
+
+        public IntPtr Handle { get; }
+    }
 }

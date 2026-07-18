@@ -21,6 +21,44 @@
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
             <Setter Property="StrokeThickness" Value="2" />
         </Style>
+        <Style x:Key="BrowserListItem" TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="7" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ControlFocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="CardBorder" Background="{StaticResource PanelRaisedBrush}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8" SnapsToDevicePixels="True">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#677083" />
+                                <Setter TargetName="CardBorder" Property="Background" Value="#292E39" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="CardBorder" Property="Opacity" Value="0.55" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Grid Margin="28,22,28,18">
         <Grid.RowDefinitions>
@@ -49,6 +87,8 @@
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="FolderButton" Content="フォルダーを見る" Click="FolderButton_Click"
+                        Margin="0,0,10,0" ToolTip="PPMのサムネイル一覧を開く（Ctrl+Shift+O）" />
                 <Button x:Name="OpenButton" Content="PPMを開く" Click="OpenButton_Click" Margin="0,0,10,0" ToolTip="Ctrl+O" />
                 <Button x:Name="ExportButton" Content="MP4に保存" Style="{StaticResource AccentButton}"
                         IsEnabled="False" Click="ExportButton_Click" ToolTip="Ctrl+Shift+S" />
@@ -236,6 +276,125 @@
             <TextBlock x:Name="StatusText" Text="PPMファイルを開いてください" Foreground="{StaticResource MutedTextBrush}" FontSize="12" VerticalAlignment="Center" />
             <ProgressBar x:Name="OperationProgress" Grid.Column="1" Height="5" Minimum="0" Maximum="1" Value="0"
                          Visibility="Collapsed" VerticalAlignment="Center" />
+        </Grid>
+
+        <Grid x:Name="BrowserOverlay" Grid.RowSpan="5" Panel.ZIndex="10"
+              Background="{StaticResource WindowBrush}" Visibility="Collapsed">
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="12" Padding="22,20">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="14" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="14" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="ファイルブラウザ" FontSize="21" FontWeight="SemiBold" />
+                            <TextBlock x:Name="BrowserFolderText" Text="フォルダーを選択してください"
+                                       Foreground="{StaticResource MutedTextBrush}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" Margin="0,5,20,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="BrowserRefreshButton" Content="再読み込み" Click="BrowserRefreshButton_Click"
+                                    Margin="0,0,10,0" IsEnabled="False" />
+                            <Button Content="別のフォルダー" Click="BrowserChooseFolderButton_Click" Margin="0,0,10,0" />
+                            <Button Content="プレイヤーに戻る" Style="{StaticResource AccentButton}"
+                                    Click="BrowserCloseButton_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Grid.Row="2">
+                        <ListBox x:Name="BrowserList" Background="Transparent" BorderThickness="0"
+                                 ItemContainerStyle="{StaticResource BrowserListItem}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.CanContentScroll="False"
+                                 SelectionMode="Single"
+                                 MouseDoubleClick="BrowserList_MouseDoubleClick"
+                                 PreviewKeyDown="BrowserList_PreviewKeyDown">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="210" ToolTip="{Binding ToolTip}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="148" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Border Background="#090A0C" CornerRadius="7,7,0,0" ClipToBounds="True">
+                                            <Grid>
+                                                <TextBlock Text="PPM" FontFamily="Consolas" FontSize="25" FontWeight="Bold"
+                                                           Foreground="#677083" HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"
+                                                       RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                                       SnapsToDevicePixels="True" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Row="1" Margin="11,9,11,11">
+                                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource MutedTextBrush}"
+                                                       FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border x:Name="BrowserEmptyHint" Background="{StaticResource PanelBrush}"
+                                Visibility="Collapsed">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                                <Border Width="58" Height="58" CornerRadius="29" Background="{StaticResource PanelRaisedBrush}"
+                                        HorizontalAlignment="Center" Margin="0,0,0,16">
+                                    <TextBlock Text="□" FontSize="28" Foreground="{StaticResource AccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock x:Name="BrowserEmptyTitle" Text="PPMファイルがありません"
+                                           FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="BrowserEmptyDescription"
+                                           Text="選択したフォルダー直下に .ppm ファイルが見つかりませんでした"
+                                           Foreground="{StaticResource MutedTextBrush}" FontSize="12"
+                                           TextAlignment="Center" Margin="0,7,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="BrowserSummaryText" Text="サムネイルをダブルクリックすると再生します"
+                                   Foreground="{StaticResource MutedTextBrush}" FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <ProgressBar x:Name="BrowserProgress" Grid.Column="1" Height="5" Minimum="0" Maximum="1"
+                                     Visibility="Collapsed" VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </Window>

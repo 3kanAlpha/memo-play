@@ -122,13 +122,28 @@ public sealed class PpmFile
         return new PpmFile(Path.GetFullPath(path), File.ReadAllBytes(path));
     }
 
+    /// <summary>
+    /// Decodes only the first frame for use in file-browser thumbnails.
+    /// Audio and the remaining animation frames are not decoded.
+    /// </summary>
+    public static byte[] LoadFirstFrameBgra(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("ファイルのパスが指定されていません。", nameof(path));
+        return new FirstFrameDecoder(File.ReadAllBytes(path)).Decode();
+    }
+
     /// <summary>Expands a palette-indexed frame to WPF-compatible BGRA32 pixels.</summary>
     public byte[] GetFrameBgra(int frameIndex)
     {
         if ((uint)frameIndex >= FrameCount)
             throw new ArgumentOutOfRangeException(nameof(frameIndex));
 
-        byte[] indices = _frames[frameIndex];
+        return ExpandFrameBgra(_frames[frameIndex]);
+    }
+
+    private static byte[] ExpandFrameBgra(byte[] indices)
+    {
         byte[] pixels = new byte[Width * Height * 4];
         for (int source = 0, destination = 0; source < indices.Length; source++, destination += 4)
         {
@@ -454,6 +469,159 @@ public sealed class PpmFile
     private static int Align4(int value) => (value + 3) & ~3;
 
     private readonly record struct TrackInfo(int Offset, int Length);
+
+    private sealed class FirstFrameDecoder
+    {
+        private readonly byte[] _data;
+        private readonly bool _layer1Visible;
+        private readonly bool _layer2Visible;
+        private int _cursor;
+
+        public FirstFrameDecoder(byte[] data)
+        {
+            _data = data;
+            EnsureRange(0, 0x06A8, "ファイルがPPMヘッダーより短くなっています。");
+            if (Encoding.ASCII.GetString(data, 0, 4) != "PARA")
+                throw new InvalidDataException("うごくメモ帳のPPMファイルではありません（PARAヘッダーがありません）。");
+
+            int frameCount = ReadUInt16(0x0C) + 1;
+            if (frameCount is < 1 or > 999)
+                throw new InvalidDataException($"フレーム数がPPMの範囲外です: {frameCount}");
+
+            ushort animationFlags = ReadUInt16(0x06A6);
+            _layer1Visible = (animationFlags & 0x10) == 0;
+            _layer2Visible = (animationFlags & 0x20) == 0;
+
+            ushort offsetTableSize = ReadUInt16(0x06A0);
+            if (offsetTableSize % 4 != 0 || offsetTableSize / 4 != frameCount)
+                throw new InvalidDataException("フレームオフセットテーブルが不正です。");
+
+            EnsureRange(0x06A8, offsetTableSize, "フレームオフセットテーブルがファイル範囲外です。");
+            int frameDataStart = checked(0x06A8 + offsetTableSize);
+            uint relativeOffset = ReadUInt32(0x06A8);
+            uint absoluteOffset = checked((uint)frameDataStart + relativeOffset);
+            if (absoluteOffset >= data.Length)
+                throw new InvalidDataException("先頭フレームの位置がファイル範囲外です。");
+            _cursor = checked((int)absoluteOffset);
+        }
+
+        public byte[] Decode()
+        {
+            EnsureRange(_cursor, 1, "先頭フレームのヘッダーを読み取れません。");
+            byte header = _data[_cursor++];
+            bool isTranslated = ((header >> 5) & 0x03) != 0;
+            if (isTranslated)
+            {
+                EnsureRange(_cursor, 2, "先頭フレームの移動量を読み取れません。");
+                _cursor += 2;
+            }
+
+            byte[][] lineTypes = { new byte[Height], new byte[Height] };
+            for (int layer = 0; layer < 2; layer++)
+            {
+                EnsureRange(_cursor, 48, "先頭フレームのライン情報を読み取れません。");
+                for (int packed = 0; packed < 48; packed++)
+                {
+                    byte value = _data[_cursor++];
+                    int y = packed * 4;
+                    lineTypes[layer][y] = (byte)(value & 0x03);
+                    lineTypes[layer][y + 1] = (byte)((value >> 2) & 0x03);
+                    lineTypes[layer][y + 2] = (byte)((value >> 4) & 0x03);
+                    lineTypes[layer][y + 3] = (byte)((value >> 6) & 0x03);
+                }
+            }
+
+            byte[] layer1 = new byte[Width * Height];
+            byte[] layer2 = new byte[Width * Height];
+            byte[][] layers = { layer1, layer2 };
+            for (int layer = 0; layer < layers.Length; layer++)
+            {
+                for (int y = 0; y < Height; y++)
+                    DecodeLine(layers[layer], y, lineTypes[layer][y]);
+            }
+
+            return ExpandFrameBgra(RenderFrame(header, layer1, layer2));
+        }
+
+        private void DecodeLine(byte[] destination, int y, byte lineType)
+        {
+            int lineStart = y * Width;
+            switch (lineType)
+            {
+                case 0:
+                    return;
+                case 1:
+                case 2:
+                    if (lineType == 2)
+                        Array.Fill(destination, (byte)1, lineStart, Width);
+                    EnsureRange(_cursor, 4, "先頭フレームの圧縮ラインが途中で終了しています。");
+                    uint chunkFlags = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(_cursor, 4));
+                    _cursor += 4;
+                    for (int chunkIndex = 0; chunkIndex < 32; chunkIndex++)
+                    {
+                        if ((chunkFlags & (0x80000000u >> chunkIndex)) == 0)
+                            continue;
+                        EnsureRange(_cursor, 1, "先頭フレームのピクセルデータが途中で終了しています。");
+                        byte chunk = _data[_cursor++];
+                        int chunkStart = lineStart + chunkIndex * 8;
+                        for (int bit = 0; bit < 8; bit++)
+                            destination[chunkStart + bit] = (byte)((chunk >> bit) & 1);
+                    }
+                    return;
+                case 3:
+                    EnsureRange(_cursor, 32, "先頭フレームの非圧縮ラインが途中で終了しています。");
+                    for (int chunkIndex = 0; chunkIndex < 32; chunkIndex++)
+                    {
+                        byte chunk = _data[_cursor++];
+                        int chunkStart = lineStart + chunkIndex * 8;
+                        for (int bit = 0; bit < 8; bit++)
+                            destination[chunkStart + bit] = (byte)((chunk >> bit) & 1);
+                    }
+                    return;
+                default:
+                    throw new InvalidDataException("未知のPPMライン形式です。");
+            }
+        }
+
+        private byte[] RenderFrame(byte header, byte[] layer1, byte[] layer2)
+        {
+            bool blackPaper = (header & 0x01) == 0;
+            byte paper = blackPaper ? (byte)1 : (byte)0;
+            byte inversePaper = blackPaper ? (byte)0 : (byte)1;
+            byte[] penMap = { inversePaper, inversePaper, 2, 3 };
+            byte layer1Color = penMap[(header >> 1) & 0x03];
+            byte layer2Color = penMap[(header >> 3) & 0x03];
+
+            byte[] rendered = new byte[Width * Height];
+            Array.Fill(rendered, paper);
+            for (int i = 0; i < rendered.Length; i++)
+            {
+                if (_layer2Visible && layer2[i] != 0)
+                    rendered[i] = layer2Color;
+                if (_layer1Visible && layer1[i] != 0)
+                    rendered[i] = layer1Color;
+            }
+            return rendered;
+        }
+
+        private ushort ReadUInt16(int offset)
+        {
+            EnsureRange(offset, 2, "16ビット値がファイル範囲外です。");
+            return BinaryPrimitives.ReadUInt16LittleEndian(_data.AsSpan(offset, 2));
+        }
+
+        private uint ReadUInt32(int offset)
+        {
+            EnsureRange(offset, 4, "32ビット値がファイル範囲外です。");
+            return BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset, 4));
+        }
+
+        private void EnsureRange(int offset, int length, string message)
+        {
+            if (offset < 0 || length < 0 || offset > _data.Length - length)
+                throw new InvalidDataException(message);
+        }
+    }
 
     private static class Adpcm
     {
