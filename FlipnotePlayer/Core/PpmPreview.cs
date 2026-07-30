@@ -1,6 +1,6 @@
 namespace FlipnotePlayer.Core;
 
 public sealed record PpmPreview(
-    byte[] FirstFrameBgra,
+    byte[] ThumbnailBgra,
     string AuthorName,
     DateTimeOffset LastModified);

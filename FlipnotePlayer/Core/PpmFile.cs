@@ -11,6 +11,8 @@ public sealed class PpmFile
 {
     public const int Width = 256;
     public const int Height = 192;
+    public const int ThumbnailWidth = 64;
+    public const int ThumbnailHeight = 48;
     public const int AudioSampleRate = 32768;
 
     private static readonly double[] FrameRates = { 0.5, 0.5, 1, 2, 4, 6, 12, 20, 30 };
@@ -20,6 +22,25 @@ public sealed class PpmFile
         (0x0E, 0x0E, 0x0E),
         (0xFF, 0x2A, 0x2A),
         (0x0A, 0x39, 0xFF)
+    };
+    private static readonly (byte R, byte G, byte B)[] ThumbnailPalette =
+    {
+        (0xFF, 0xFF, 0xFF),
+        (0x52, 0x52, 0x52),
+        (0xFF, 0xFF, 0xFF),
+        (0x9C, 0x9C, 0x9C),
+        (0xFF, 0x48, 0x44),
+        (0xC8, 0x51, 0x4F),
+        (0xFF, 0xAD, 0xAC),
+        (0x00, 0xFF, 0x00),
+        (0x48, 0x40, 0xFF),
+        (0x51, 0x4F, 0xB8),
+        (0xAD, 0xAB, 0xFF),
+        (0x00, 0xFF, 0x00),
+        (0xB6, 0x57, 0xB7),
+        (0x00, 0xFF, 0x00),
+        (0x00, 0xFF, 0x00),
+        (0x00, 0xFF, 0x00)
     };
 
     private readonly byte[] _data;
@@ -134,14 +155,25 @@ public sealed class PpmFile
     }
 
     /// <summary>
-    /// Decodes the first frame and reads the metadata used by file-browser cards.
-    /// Audio and the remaining animation frames are not decoded.
+    /// Decodes the embedded 64 x 48 thumbnail.
+    /// Animation frames and audio are not decoded.
+    /// </summary>
+    public static byte[] LoadThumbnailBgra(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("ファイルのパスが指定されていません。", nameof(path));
+        return new ThumbnailDecoder(File.ReadAllBytes(path)).Decode();
+    }
+
+    /// <summary>
+    /// Decodes the embedded thumbnail and reads the metadata used by file-browser cards.
+    /// Animation frames and audio are not decoded.
     /// </summary>
     public static PpmPreview LoadPreview(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("ファイルのパスが指定されていません。", nameof(path));
-        var decoder = new FirstFrameDecoder(File.ReadAllBytes(path));
+        var decoder = new ThumbnailDecoder(File.ReadAllBytes(path));
         return new PpmPreview(decoder.Decode(), decoder.AuthorName, decoder.LastModified);
     }
 
@@ -482,15 +514,87 @@ public sealed class PpmFile
 
     private readonly record struct TrackInfo(int Offset, int Length);
 
+    private sealed class ThumbnailDecoder
+    {
+        private const int ThumbnailOffset = 0xA0;
+        private const int ThumbnailDataLength = ThumbnailWidth * ThumbnailHeight / 2;
+        private readonly byte[] _data;
+
+        public string AuthorName { get; }
+        public DateTimeOffset LastModified { get; }
+
+        public ThumbnailDecoder(byte[] data)
+        {
+            _data = data;
+            EnsureRange(0, 0x06A0, "ファイルがPPMサムネイル領域より短くなっています。");
+            if (Encoding.ASCII.GetString(data, 0, 4) != "PARA")
+                throw new InvalidDataException("うごくメモ帳のPPMファイルではありません（PARAヘッダーがありません）。");
+
+            AuthorName = ReadWideString(0x40, 11);
+            uint timestamp = ReadUInt32(0x9A);
+            LastModified = DateTimeOffset.FromUnixTimeSeconds(946684800L + timestamp);
+        }
+
+        public byte[] Decode()
+        {
+            EnsureRange(ThumbnailOffset, ThumbnailDataLength, "PPMサムネイルがファイル範囲外です。");
+            byte[] pixels = new byte[ThumbnailWidth * ThumbnailHeight * 4];
+            int source = ThumbnailOffset;
+
+            for (int tileY = 0; tileY < ThumbnailHeight; tileY += 8)
+            {
+                for (int tileX = 0; tileX < ThumbnailWidth; tileX += 8)
+                {
+                    for (int line = 0; line < 8; line++)
+                    {
+                        for (int pixel = 0; pixel < 8; pixel += 2)
+                        {
+                            byte packed = _data[source++];
+                            WritePixel(tileX + pixel, tileY + line, packed & 0x0F);
+                            WritePixel(tileX + pixel + 1, tileY + line, packed >> 4);
+                        }
+                    }
+                }
+            }
+
+            return pixels;
+
+            void WritePixel(int x, int y, int paletteIndex)
+            {
+                var color = ThumbnailPalette[paletteIndex];
+                int destination = (y * ThumbnailWidth + x) * 4;
+                pixels[destination] = color.B;
+                pixels[destination + 1] = color.G;
+                pixels[destination + 2] = color.R;
+                pixels[destination + 3] = 0xFF;
+            }
+        }
+
+        private uint ReadUInt32(int offset)
+        {
+            EnsureRange(offset, 4, "32ビット値がファイル範囲外です。");
+            return BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset, 4));
+        }
+
+        private string ReadWideString(int offset, int characters)
+        {
+            EnsureRange(offset, characters * 2, "作者名がファイル範囲外です。");
+            return Encoding.Unicode.GetString(_data, offset, characters * 2).TrimEnd('\0');
+        }
+
+        private void EnsureRange(int offset, int length, string message)
+        {
+            if (offset < 0 || length < 0 || offset > _data.Length - length)
+                throw new InvalidDataException(message);
+        }
+    }
+
     private sealed class FirstFrameDecoder
     {
         private readonly byte[] _data;
         private readonly bool _layer1Visible;
         private readonly bool _layer2Visible;
         private int _cursor;
-
-        public string AuthorName { get; }
-        public DateTimeOffset LastModified { get; }
 
         public FirstFrameDecoder(byte[] data)
         {
@@ -506,9 +610,6 @@ public sealed class PpmFile
             ushort animationFlags = ReadUInt16(0x06A6);
             _layer1Visible = (animationFlags & 0x10) == 0;
             _layer2Visible = (animationFlags & 0x20) == 0;
-            AuthorName = ReadWideString(0x40, 11);
-            uint timestamp = ReadUInt32(0x9A);
-            LastModified = DateTimeOffset.FromUnixTimeSeconds(946684800L + timestamp);
 
             ushort offsetTableSize = ReadUInt16(0x06A0);
             if (offsetTableSize % 4 != 0 || offsetTableSize / 4 != frameCount)
@@ -632,12 +733,6 @@ public sealed class PpmFile
         {
             EnsureRange(offset, 4, "32ビット値がファイル範囲外です。");
             return BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset, 4));
-        }
-
-        private string ReadWideString(int offset, int characters)
-        {
-            EnsureRange(offset, characters * 2, "作者名がファイル範囲外です。");
-            return Encoding.Unicode.GetString(_data, offset, characters * 2).TrimEnd('\0');
         }
 
         private void EnsureRange(int offset, int length, string message)

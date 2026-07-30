@@ -271,9 +271,12 @@ public partial class MainWindow : Window
     }
 
     private static BitmapSource CreateFrameBitmap(byte[] pixels)
+        => CreateBitmap(pixels, PpmFile.Width, PpmFile.Height);
+
+    private static BitmapSource CreateBitmap(byte[] pixels, int width, int height)
     {
-        var bitmap = BitmapSource.Create(PpmFile.Width, PpmFile.Height, 96, 96,
-            PixelFormats.Bgra32, null, pixels, PpmFile.Width * 4);
+        var bitmap = BitmapSource.Create(width, height, 96, 96,
+            PixelFormats.Bgra32, null, pixels, width * 4);
         bitmap.Freeze();
         return bitmap;
     }
@@ -447,7 +450,10 @@ public partial class MainWindow : Window
         try
         {
             PpmPreview preview = PpmFile.LoadPreview(path);
-            BitmapSource thumbnail = CreateFrameBitmap(preview.FirstFrameBgra);
+            BitmapSource thumbnail = CreateBitmap(
+                preview.ThumbnailBgra,
+                PpmFile.ThumbnailWidth,
+                PpmFile.ThumbnailHeight);
             string authorName = EmptyFallback(preview.AuthorName);
             string modified = preview.LastModified.ToLocalTime()
                 .ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.CurrentCulture);
